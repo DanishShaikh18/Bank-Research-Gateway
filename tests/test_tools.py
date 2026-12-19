@@ -2,7 +2,7 @@ import pytest
 from app.tools import ResearchTools
 from app.rag import ChromaRetriever, DocumentChunk
 
-def test_public_research_safe_missing_key(monkeypatch):
+def test_public_research_safe_missing_key(monkeypatch, isolated_index):
     from app.config import config
     from types import SimpleNamespace
     mock_config = SimpleNamespace(**config.__dict__)
@@ -17,7 +17,7 @@ def test_public_research_safe_missing_key(monkeypatch):
     assert "error" in res
     assert "not configured" in res["error"]
 
-def test_internal_knowledge_search():
+def test_internal_knowledge_search(isolated_index, fake_embeddings):
     retriever = ChromaRetriever(collection_name="test_tools_internal")
     
     chunks = [

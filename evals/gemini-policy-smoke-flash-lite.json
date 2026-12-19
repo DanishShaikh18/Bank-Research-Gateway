@@ -1,0 +1,62 @@
+{
+  "question": "What are the session inactivity limits for employee workstations?",
+  "route": "POST /chat",
+  "thinking_level": "low",
+  "timeout_seconds": 30,
+  "app_http_ms": 3930.778,
+  "gemini_http_status": 200,
+  "result_mode": "cited_answer",
+  "fallback_reason": null,
+  "expected_document": "authentication_policy.md",
+  "expected_section": "Session Life Cycle & Inactivity Limits",
+  "expected_source_returned": true,
+  "correct_live_citation": true,
+  "answer_lines": [
+    {
+      "text": "Employee workstations must lock after 15 minutes of inactivity. [S1]",
+      "correct_citation": true
+    }
+  ],
+  "audit": {
+    "request_id": "4b6d35bed3cb4fb2b96826d45e5d0649",
+    "route": "chat",
+    "research_mode": "internal",
+    "provider": "gemini",
+    "provider_calls": 1,
+    "outbound_blocked": false,
+    "blocking_reason": null,
+    "embedding_input_tokens": 16,
+    "generation_usage": {
+      "source": "provider_reported",
+      "input_tokens": 263,
+      "output_tokens": 20,
+      "thought_tokens": null,
+      "total_tokens": 283
+    },
+    "stage_ms": {
+      "index_open": 1.044,
+      "query_embedding": 59.043,
+      "retrieval": 2.85,
+      "sanitization": 1580.21,
+      "context_assembly": 0.113,
+      "generation": 2281.335
+    },
+    "index_generation": "build-c12d80bb46c94085b46cb1510e22ac5b",
+    "embedding_model": "bge-small-en-v1.5",
+    "embedding_revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+    "gemini_model": "gemini-3.5-flash-lite",
+    "generation_budget": {
+      "request_bytes": 1545,
+      "max_request_bytes": 8192,
+      "instruction_bytes": 421,
+      "question_bytes": 65,
+      "evidence_bytes": 616,
+      "max_output_tokens": 512
+    },
+    "gemini_model_version": "gemini-3.5-flash-lite",
+    "outcome": "cited_answer",
+    "fallback_reason": null,
+    "status": 200,
+    "total_ms": 3925.255
+  }
+}

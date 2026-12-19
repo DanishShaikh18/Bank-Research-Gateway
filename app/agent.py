@@ -255,6 +255,10 @@ class BankResearchGateway:
 
         return raw_response
 
-# Expose agent for ADK CLI
-default_gateway = BankResearchGateway()
-root_agent = default_gateway.agent
+# Construct the cloud agent only when the ADK entry point is requested.
+def __getattr__(name):
+    if name in {"root_agent", "default_gateway"}:
+        gateway = BankResearchGateway()
+        globals().update(default_gateway=gateway, root_agent=gateway.agent)
+        return globals()[name]
+    raise AttributeError(name)

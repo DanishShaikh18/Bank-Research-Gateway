@@ -1,130 +1,116 @@
 # Bank Research Gateway
 
-A Google ADK agent that answers bank-employee questions by pulling from
-internal policy documents, public web search, or both — while making sure
-raw personal data (names, account numbers, PAN/Aadhaar numbers) never
-reaches an external tool call, and is only restored in the final answer.
-
-Built with Google ADK, Gemini, ChromaDB, and Tavily.
+A local research assistant for a fictional bank policy corpus. Enter a question
+to retrieve matching policy passages with document and section citations.
+The web app uses FastAPI and ChromaDB. Gemini and Tavily are optional.
 
 ## What it does
 
-An employee asks a question. The agent decides how to answer it:
-
-- **Direct answer** — general questions that don't need a lookup.
-- **Internal search** — questions about bank policy, answered from a local
-  ChromaDB index of policy documents.
-- **External search** — questions about outside topics (industry trends,
-  advisories), answered via Tavily.
-- **Both** — questions that need internal policy compared against external
-  context.
-
-Before any of this happens, the user's input is scanned for sensitive
-entities. Anything critical (a name, account number, etc.) is swapped for
-a placeholder token before it goes to the model or any external tool, and
-swapped back to the real value only in the final response shown to the
-employee.
+- **Internal policies** searches the local index. When configured, Gemini can
+  select relevant sentences from the retrieved evidence in one call. The app
+  checks the selections and builds the answer and citations from those sentences.
+  With no key, on a timeout or quota failure, or if the selection is invalid,
+  the app displays candidate excerpts. An empty evidence set or empty valid
+  model selection produces an insufficient-evidence response.
+- **Public web** is a separate mode. Tavily receives the sanitized search query
+  and the app returns public results. The request carries no internal passages.
 
 ## How the privacy part works
 
-- **Detection**: regex for structured entities (account numbers, employee
-  IDs, PAN, Aadhaar, email, phone), plus spaCy's NER model for names.
-- **Tokenization**: detected values are encrypted with a session-scoped
-  key (`cryptography.fernet`) and stored as `<TYPE_001>`-style tokens.
-  Nothing raw is ever kept in memory — only ciphertext plus a key that
-  lives for the duration of the conversation.
-- **Where it runs**: as ADK callbacks on the agent itself:
-  - `before_model_callback` — sanitizes the user's input before it reaches Gemini.
-  - `before_tool_callback` — blocks the outbound web-search call if any raw sensitive value is still present.
-  - `after_tool_callback` — scrubs anything unexpected coming back from a tool.
-  - `after_model_callback` — checks the model's own output for a leak, then swaps tokens back to real values.
-- **At ingestion**: documents are scanned before being indexed. A document
-  with a couple of PII mentions gets those spans redacted and is indexed
-  normally. A document that's mostly PII is skipped entirely.
+The HTTP gateway redacts detected identifiers from the question and
+evidence immediately before sending either to a provider. Detection combines
+structured patterns, spaCy name recognition, and a contact-phrase rule.
+Overlapping spans are redacted together. No restoration step is needed for
+policy questions. Redaction is best-effort and measured on synthetic fixtures.
+Use fictional or public material for this demo.
+
+Ingestion also scans Markdown before indexing. The original ADK implementation
+remains available separately and is outside the web app's provider path.
 
 ## Retrieval
 
-Policy documents are chunked by markdown heading (not fixed-size windows),
-so each chunk keeps its section context. Retrieval combines dense vector
-similarity (ChromaDB, using a local `BAAI/bge-small-en-v1.5` embedding
-model) with a keyword-weighted score, so exact policy codes like
-`AUTH-SEC-042` rank well even when the wording doesn't closely match.
+Policy chunks retain their full heading path and fit within the embedding
+token budget. Lookup uses dense cosine similarity in ChromaDB with a minimum
+score for returning passages. The [retrieval comparison](evals/PHASE3.md)
+documents how dense, lexical, and hybrid retrieval performed, including the
+limits of the score cutoff.
 
 Embeddings run entirely locally — **zero Gemini API calls** for search.
 
-## Project structure
+## Local policy lookup
 
-```
-Bank-Research-Gateway/
-├── app/
-│   ├── config.py       # settings from .env
-│   ├── privacy.py      # PII detection, tokenization, Fernet crypto
-│   ├── rag.py          # chunking, local embeddings, hybrid search
-│   ├── tools.py        # internal_knowledge_search, public_research
-│   └── agent.py        # ADK agent, callbacks, runner
-├── data/               # bank policy documents (markdown)
-├── evals/
-│   ├── pii_cases.jsonl         # PII detection test cases
-│   ├── rag_cases.jsonl         # RAG retrieval test cases
-│   ├── run_privacy_eval.py     # offline privacy evaluation
-│   └── run_rag_eval.py         # offline RAG evaluation
-├── frontend/
-│   └── index.html      # web chat UI
-├── scripts/
-│   └── ingest.py       # index policy documents into ChromaDB
-├── tests/              # pytest unit tests
-├── server.py           # FastAPI server
-├── requirements.txt
-└── .env.example
-```
+From the repository root in Windows PowerShell, use Python 3.13 and a project virtual environment. Initial setup needs internet access to obtain the packages and two public models. The local service accepts queries without a Google or Tavily account. An environment file is optional.
 
-## Setup
-
-```bash
+```powershell
+python --version  # Use Python 3.13 on PATH
 python -m venv .venv
-.venv\Scripts\activate   # Windows
-
-pip install -r requirements.txt
-python -m spacy download en_core_web_sm
+.\.venv\Scripts\python -m pip install -r requirements-local.txt
+.\.venv\Scripts\python -m scripts.prepare_model
+.\.venv\Scripts\python -m scripts.ingest
+.\.venv\Scripts\python -m uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
-Copy `.env.example` to `.env` and fill in your keys:
+### Two-minute reviewer walkthrough
 
+1. Open [the local app](http://127.0.0.1:8000). **Local policy lookup** is the default and uses no provider even if keys are configured.
+2. Click **Workstation inactivity**, then expand **Session Life Cycle & Inactivity Limits**. The passage from `authentication_policy.md` gives the 15-minute workstation lock rule.
+3. Click **Request vs. session timeout** to see the distinction between an application operation and a workstation session. Click **Password rotation** to see an insufficient-evidence response.
+4. Choose **Policy answer with Gemini** for cited sentences when a key and free quota are available. Open a sentence's citation to see its source. With no key, on a quota error, or on a timeout, the same card keeps the local passages available. The offline provider-failure tests replay all three cases.
+
+The four Markdown source policies under `fixtures/policies/` are fictional. This single-turn demo is intended for one trusted local user.
+
+The setup uses the English spaCy pipeline for ingestion and the CPU version of BGE small English v1.5 at revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` for embedding. The download step stores the encoder under `.local/models/`. Rerun the ingestion command to rebuild the index. It writes a separate generation under `.local/policy-index/` and switches the active pointer after validation. An interrupted build leaves the previous generation available. The local lookup route follows the active pointer. Restart an already-running optional cloud agent after rebuilding so it opens the new generation. Old generations remain on disk.
+
+Set `CHROMA_PERSIST_DIRECTORY` for both ingestion and serving to keep a separate index. To ingest an alternative Markdown folder, pass `--source DIRECTORY`. Keep private sources out of the fixture directory.
+
+`GET /health` checks that the web process responds. `GET /ready` checks that it can load the local encoder and open a populated collection. `POST /lookup` always uses local retrieval, including when provider keys are configured. The existing chat page uses the same retrieval path when `GOOGLE_API_KEY` is empty. After model preparation, ingestion and lookup use local files.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/ready
+Invoke-RestMethod http://127.0.0.1:8000/lookup -Method Post -ContentType application/json -Body '{"message":"What are the session inactivity limits for employee workstations?"}'
 ```
-GOOGLE_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.5-flash
-EMBEDDING_MODEL=BAAI/bge-small-en-v1.5   # runs locally, no API key needed
-TAVILY_API_KEY=your_tavily_api_key
-CHROMA_PERSIST_DIRECTORY=./chroma_db
-```
 
-## Running it
-
-```bash
-# 1. Index the policy documents (only needed once, or after adding new docs)
-python scripts/ingest.py
-
-# 2. Start the server
-$env:PYTHONPATH="."; uvicorn server:app --host 0.0.0.0 --port 8000 --reload
-
-# 3. Open http://localhost:8000 in your browser
-```
+To enable cited internal answers, set `GOOGLE_API_KEY`. The demo defaults to `gemini-3.5-flash-lite` with low thinking and a 30-second request timeout. Set `GEMINI_MODEL` to override the model, or set `TAVILY_API_KEY` to enable explicit public web search. Keep keys in the local Git-ignored `.env` and restart the server after changes. See [.env.example](.env.example).
 
 ## Testing
 
 ```bash
-pytest tests/ -v
+.\.venv\Scripts\python -m pip install pytest==8.4.2
+.\.venv\Scripts\python -m pytest -v
 
-# Offline evals (no API calls, fast)
-python evals/run_privacy_eval.py
-python evals/run_rag_eval.py
+# Offline retrieval evaluation
+.\.venv\Scripts\python -m evals.run_rag_eval --split dev --strategy dense --threshold 0.6447
 ```
+
+See the [retrieval comparison](evals/PHASE3.md) for held-out results and [Phase 4 verification](evals/PHASE4.md) for outbound payload checks. Run pytest with `-m "not integration"` to skip tests that load the real embedding model.
+
+The [request benchmark](evals/PHASE5.md) documents latency, token accounting, and provider fallback traces. It runs locally with a mock provider by default.
+
+## Benchmark results
+
+| Held-out retrieval, four policies and 12 passages | Phase 2 baseline | Current dense lookup |
+|---|---:|---:|
+| Correct section in top three | 18/18 | 17/18 |
+| Required evidence groups found on multi-section questions | 8/8 | 8/8 |
+| Unsupported questions that still returned passages | 6/6 | 3/6 |
+
+The cutoff reduced unsupported returns from six to three on held-out dense retrieval. The dense ranking missed one question the Phase 2 baseline found. When asked whether public AI could receive a customer file, search found AI-usage passages and missed the governing PII section. The interface exposes the evidence and labels key-free results as **excerpts**. [Retrieval comparison](evals/PHASE3.md)
+
+| Request path | Sample size | p50 | p95 |
+|---|---:|---:|---:|
+| Warm local lookup | 60 | 40.2 ms | 44.4 ms |
+| Warm Gemini request path with mock transport | 30 | 128.5 ms | 140.5 ms |
+
+A cold local lookup took 14.29 s with model initialization. Measurements used an AMD Ryzen 5 7535HS on Windows 11, CPU embeddings, and sequential in-process HTTP requests. Local lookup used 13–26 embedding input tokens and zero generation tokens per query. The mocked Gemini numbers measure the app path with a simulated upstream. Live Gemini latency and token counts were outside that benchmark. [Request benchmark](evals/PHASE5.md) · [Raw traces](evals/phase5-benchmark.json)
+
+The outbound tests saw zero raw identifiers in 26 labeled question-payload checks across both modes. These were synthetic examples. [Payload verification](evals/PHASE4.md)
+
+In one live Flash-Lite smoke test, the workstation inactivity question returned the **15-minute lock rule** and correctly cited **Authentication Policy → Session Life Cycle & Inactivity Limits**. Gemini took **2.28 s** and the full in-process request took **3.93 s** with the local index preloaded. Gemini reported **263 input + 20 output = 283 total tokens**. This is one request on the fictional corpus. [Saved live result](evals/gemini-policy-smoke-flash-lite.json)
 
 ## Known limitations
 
 - No authentication or access control — one trusted user per session.
 - No per-document access rules; anything indexed is retrievable by anyone.
-- Name detection depends on spaCy's model — it won't catch every name.
-- The token vault is session-scoped and in-memory. Nothing persists after
-  the process restarts.
+- The synthetic payload suite covers a limited set of identifier formats and names.
+- A passage can be topically relevant without answering the question. Gemini's sentence choices can omit context, even when the citations are valid.
 - Runs locally. No cloud deployment step.

@@ -58,7 +58,7 @@ class ResearchTools:
 
     def internal_knowledge_search(self, query: str) -> Dict[str, Any]:
         """
-        Executes a hybrid search over internal bank policies and guidelines.
+        Retrieves relevant passages from internal bank policies and guidelines.
         
         Args:
             query: The search query to run.
@@ -67,7 +67,7 @@ class ResearchTools:
             A dictionary containing retrieved internal chunks or an error message.
         """
         try:
-            chunks = self.retriever.search_hybrid(query, top_k=3)
+            chunks = self.retriever.search(query, top_k=3)
             
             normalized_chunks = []
             for chunk in chunks:

@@ -20,6 +20,7 @@ pydantic>=2.10.0
 # Web Server
 fastapi>=0.111.0
 uvicorn>=0.29.0
+httpx>=0.28.1
 
 # Testing & Evaluation
 pytest>=8.3.0

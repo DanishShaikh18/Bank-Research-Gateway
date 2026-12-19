@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import List
-import spacy
 from cryptography.fernet import Fernet
 
 @dataclass
@@ -11,8 +11,17 @@ class Span:
     end: int
     value: str
 
-# Load the spaCy model once at module level
-_nlp = spacy.load("en_core_web_sm")
+@lru_cache(maxsize=1)
+def get_nlp():
+    import spacy
+
+    try:
+        return spacy.load("en_core_web_sm")
+    except OSError as exc:
+        raise RuntimeError(
+            "Ingestion and privacy checks require en_core_web_sm. "
+            "Follow the spaCy model setup in README.md."
+        ) from exc
 
 def new_session_key() -> bytes:
     return Fernet.generate_key()
@@ -39,18 +48,47 @@ PATTERNS = {
 REDACT_TYPES = {"EMPLOYEE_ID"} # Types that are always redacted
 TOKENIZE_TYPES = {"PERSON", "APPLICATION_ID", "ACCOUNT_NO", "EMAIL", "PHONE", "PAN_NUMBER", "AADHAAR_NUMBER"}
 
+CONTACT_NAME = re.compile(
+    r"\b(?i:to|notify|contact|customer|client|submitted by)\s+"
+    r"(?P<name>[A-Z][a-z]+(?:[-'][A-Z][a-z]+)? [A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)\b"
+)
+
 def get_person_spans(text: str) -> List[Span]:
-    doc = _nlp(text)
+    doc = get_nlp()(text)
     return [Span("PERSON", ent.start_char, ent.end_char, ent.text)
             for ent in doc.ents if ent.label_ == "PERSON"]
 
-def detect_sensitive_spans(text: str) -> List[Span]:
+def regex_matches(text: str) -> List[Span]:
     regex_spans = []
     # Collect all regex matches
     for entity_type, pattern in PATTERNS.items():
         for match in re.finditer(pattern, text):
             regex_spans.append(Span(type=entity_type, start=match.start(), end=match.end(), value=match.group()))
     
+    return regex_spans
+
+
+def outbound_spans(text: str) -> List[Span]:
+    contextual_names = [Span("PERSON", match.start("name"), match.end("name"), match["name"])
+                        for match in CONTACT_NAME.finditer(text)]
+    return [*regex_matches(text), *get_person_spans(text), *contextual_names]
+
+
+def redact_identifiers(text: str) -> str:
+    """Redact the union of overlapping detections at the outbound boundary."""
+    spans = sorted(outbound_spans(text), key=lambda span: span.start)
+    parts = []
+    cursor = 0
+    for span in spans:
+        if span.start >= cursor:
+            parts.extend((text[cursor:span.start], "[REDACTED]"))
+        cursor = max(cursor, span.end)
+    parts.append(text[cursor:])
+    return "".join(parts)
+
+
+def detect_sensitive_spans(text: str) -> List[Span]:
+    regex_spans = regex_matches(text)
     person_spans = get_person_spans(text)
     
     resolved_spans = list(regex_spans)
