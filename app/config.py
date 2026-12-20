@@ -17,8 +17,6 @@ class GatewayConfig:
     embedding_model: str = os.getenv("EMBEDDING_MODEL", str(DEFAULT_EMBEDDING_MODEL))
     tavily_api_key: str = os.getenv("TAVILY_API_KEY", "")
     chroma_persist_directory: str = os.getenv("CHROMA_PERSIST_DIRECTORY", str(PROJECT_ROOT / ".local/policy-index"))
-    environment: str = os.getenv("ENVIRONMENT", "development")
-    log_level: str = os.getenv("LOG_LEVEL", "INFO")
 
 
 config = GatewayConfig()

@@ -1,0 +1,141 @@
+[
+  {
+    "id": "rag_061",
+    "model": "gemini-3.5-flash-lite",
+    "calls": 1,
+    "usage": {
+      "source": "provider_reported",
+      "input_tokens": 316,
+      "output_tokens": 28,
+      "thought_tokens": null,
+      "total_tokens": 344
+    },
+    "result": {
+      "mode": "cited_answer",
+      "response": "Disconnect an idle contractor desktop after 10 minutes. [S1]\nTerminate the session after 4 hours regardless of activity. [S1]",
+      "sources": [
+        {
+          "id": "S1",
+          "document": "contractor_access.md",
+          "section": "Virtual desktop sessions",
+          "excerpt": "Access for contractors > Virtual desktop sessions\n\nDisconnect an idle contractor desktop after 10 minutes. Terminate the session after 4 hours regardless of activity. Reconnecting to a disconnected desktop preserves the original start time. Only one desktop may be open per contractor.",
+          "url": null,
+          "published_date": null
+        }
+      ],
+      "fallback_reason": null,
+      "overview": null
+    }
+  },
+  {
+    "id": "rag_045",
+    "model": "gemini-3.5-flash-lite",
+    "calls": 1,
+    "usage": {
+      "source": "provider_reported",
+      "input_tokens": 301,
+      "output_tokens": 5,
+      "thought_tokens": null,
+      "total_tokens": 306
+    },
+    "result": {
+      "mode": "insufficient_evidence",
+      "response": "The policy index did not provide enough evidence to answer.",
+      "sources": [],
+      "fallback_reason": null,
+      "overview": null
+    }
+  },
+  {
+    "id": "rag_063",
+    "model": "gemini-3.5-flash-lite",
+    "calls": 1,
+    "usage": {
+      "source": "provider_reported",
+      "input_tokens": 311,
+      "output_tokens": 8,
+      "thought_tokens": null,
+      "total_tokens": 319
+    },
+    "result": {
+      "mode": "cited_answer",
+      "response": "Two distinct authorized reviewers must approve a transfer of INR 500,000 or more. [S1]",
+      "sources": [
+        {
+          "id": "S1",
+          "document": "payment_release.md",
+          "section": "Separation of duties",
+          "excerpt": "Corporate payment release > Separation of duties\n\nThe employee who prepares a payment cannot approve or release it. Two distinct authorized reviewers must approve a transfer of INR 500,000 or more. Smaller transfers require one independent reviewer.",
+          "url": null,
+          "published_date": null
+        }
+      ],
+      "fallback_reason": null,
+      "overview": null
+    }
+  },
+  {
+    "id": "rag_068",
+    "model": "gemini-3.5-flash-lite",
+    "calls": 1,
+    "usage": {
+      "source": "provider_reported",
+      "input_tokens": 308,
+      "output_tokens": 44,
+      "thought_tokens": null,
+      "total_tokens": 352
+    },
+    "result": {
+      "mode": "cited_answer",
+      "response": "Ending the session cannot reverse a transfer. [S1]\nA payment request timeout leaves the settlement outcome unknown. [S3]\nCheck the original instruction reference in the settlement ledger before taking further action. [S3]\nKeep the payment on hold during the investigation. [S3]",
+      "sources": [
+        {
+          "id": "S1",
+          "document": "branch_terminals.md",
+          "section": "Pending transfers",
+          "excerpt": "Self-service kiosks in branches > Pending transfers\n\nClear an unsubmitted instruction at session end. For an instruction already submitted, preserve the operation reference in the restricted reconciliation queue. Ending the session cannot reverse a transfer.",
+          "url": null,
+          "published_date": null
+        },
+        {
+          "id": "S3",
+          "document": "payment_reconciliation.md",
+          "section": "Uncertain submission",
+          "excerpt": "Payment reconciliation > Uncertain submission\n\nA payment request timeout leaves the settlement outcome unknown. Check the original instruction reference in the settlement ledger before taking further action. Keep the payment on hold during the investigation.",
+          "url": null,
+          "published_date": null
+        }
+      ],
+      "fallback_reason": null,
+      "overview": null
+    }
+  },
+  {
+    "id": "rag_064",
+    "model": "gemini-3.5-flash-lite",
+    "calls": 1,
+    "usage": {
+      "source": "provider_reported",
+      "input_tokens": 300,
+      "output_tokens": 13,
+      "thought_tokens": null,
+      "total_tokens": 313
+    },
+    "result": {
+      "mode": "cited_answer",
+      "response": "The agent must verify the challenge result in the support console. [S1]\nA verbal statement that the challenge succeeded is insufficient. [S1]",
+      "sources": [
+        {
+          "id": "S1",
+          "document": "support_verification.md",
+          "section": "Verification procedure",
+          "excerpt": "Verification for inbound calls > Verification procedure\n\nAsk the caller to approve a support challenge in the registered mobile app. The agent must verify the challenge result in the support console. A verbal statement that the challenge succeeded is insufficient.",
+          "url": null,
+          "published_date": null
+        }
+      ],
+      "fallback_reason": null,
+      "overview": null
+    }
+  }
+]

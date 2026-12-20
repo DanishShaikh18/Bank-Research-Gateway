@@ -2,7 +2,6 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import List
-from cryptography.fernet import Fernet
 
 @dataclass
 class Span:
@@ -23,15 +22,6 @@ def get_nlp():
             "Follow the spaCy model setup in README.md."
         ) from exc
 
-def new_session_key() -> bytes:
-    return Fernet.generate_key()
-
-def encrypt_span(value: str, key: bytes) -> str:
-    return Fernet(key).encrypt(value.encode()).decode()
-
-def decrypt_span(ciphertext: str, key: bytes) -> str:
-    return Fernet(key).decrypt(ciphertext.encode()).decode()
-
 # Simple deterministic detection
 # In a real bank, this would be robust regex + NER rules.
 PATTERNS = {
@@ -43,10 +33,6 @@ PATTERNS = {
     "PAN_NUMBER": r"[A-Z]{5}[0-9]{4}[A-Z]{1}",
     "AADHAAR_NUMBER": r"\b\d{4}[ \-]?\d{4}[ \-]?\d{4}\b"
 }
-
-# Policy rules
-REDACT_TYPES = {"EMPLOYEE_ID"} # Types that are always redacted
-TOKENIZE_TYPES = {"PERSON", "APPLICATION_ID", "ACCOUNT_NO", "EMAIL", "PHONE", "PAN_NUMBER", "AADHAAR_NUMBER"}
 
 CONTACT_NAME = re.compile(
     r"\b(?i:to|notify|contact|customer|client|submitted by)\s+"

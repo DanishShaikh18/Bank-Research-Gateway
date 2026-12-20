@@ -43,6 +43,11 @@
     .source-body { padding: 0 12px 12px; overflow-wrap: anywhere; }
     .source-file { font-size: 13px; }
     .excerpt { white-space: pre-wrap; margin: 7px 0 0; }
+    .overview { background: #edf6f0; border-left: 3px solid var(--accent); border-radius: 6px; padding: 12px 15px; }
+    .overview p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .web-card { border-top: 1px solid var(--line); padding: 13px 0; }
+    .web-card a, .web-title { font-weight: 600; overflow-wrap: anywhere; }
+    .web-preview { margin: 6px 0 0; overflow-wrap: anywhere; }
     a { color: var(--accent); }
     [hidden] { display: none !important; }
   </style>
@@ -79,6 +84,11 @@
       <h2 id="result-title"></h2>
       <p id="question-text" class="muted"></p>
       <p id="answer"></p>
+      <div id="overview" class="overview" hidden>
+        <strong>Search overview</strong>
+        <p id="overview-text"></p>
+        <p class="muted">Generated from web results. Check the source for its date and details.</p>
+      </div>
       <div id="sources" hidden>
         <h3>Sources</h3>
         <div id="source-list"></div>
@@ -127,27 +137,12 @@
     function buildSource(source) {
       const details = document.createElement('details');
       const summary = document.createElement('summary');
-      summary.textContent = source.id + ' · ' + (source.url ? source.document : source.section);
+      summary.textContent = source.id + ' · ' + source.section;
       const body = document.createElement('div');
       body.className = 'source-body';
       const filename = document.createElement('div');
       filename.className = 'source-file';
       filename.textContent = source.document;
-      if (source.url) {
-        try {
-          const url = new URL(source.url);
-          if (url.protocol === 'https:' || url.protocol === 'http:') {
-            const link = document.createElement('a');
-            link.href = url.href;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            link.textContent = 'Open public source';
-            filename.replaceChildren(link);
-          }
-        } catch {
-          // An invalid URL remains plain text in the result card.
-        }
-      }
       const excerpt = document.createElement('p');
       excerpt.className = 'excerpt';
       excerpt.textContent = source.excerpt;
@@ -156,13 +151,57 @@
       return details;
     }
 
+    function buildWebCard(source) {
+      const card = document.createElement('article');
+      card.className = 'web-card';
+      let url;
+      try {
+        const parsed = new URL(source.url);
+        if (['https:', 'http:'].includes(parsed.protocol)) url = parsed;
+      } catch {
+        // Keep entries with invalid URLs readable as plain text.
+      }
+      const title = document.createElement(url ? 'a' : 'div');
+      title.className = 'web-title';
+      title.textContent = source.document;
+      if (url) {
+        title.href = url.href;
+        title.target = '_blank';
+        title.rel = 'noopener noreferrer';
+      }
+      const date = /^\d{4}-\d{2}-\d{2}\b/.exec(source.published_date || '')?.[0];
+      const meta = document.createElement('div');
+      meta.className = 'source-file';
+      meta.textContent = [url?.hostname, date ? 'Published ' + date : 'Publication date unavailable']
+        .filter(Boolean).join(' · ');
+      const preview = document.createElement('p');
+      preview.className = 'web-preview';
+      const excerpt = (source.excerpt || '').replace(/\s+/g, ' ').trim();
+      preview.textContent = excerpt.length > 260 ? excerpt.slice(0, 257).replace(/\s+\S*$/, '') + '…' : excerpt;
+      card.append(title, meta, preview);
+      if (excerpt.length > 260) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'Read full excerpt';
+        const body = document.createElement('p');
+        body.className = 'source-body excerpt';
+        body.textContent = excerpt;
+        details.append(summary, body);
+        card.append(details);
+      }
+      return card;
+    }
+
     function render(question, requestMode, data) {
       document.getElementById('question-text').textContent = question;
       document.getElementById('result-title').textContent = titles[data.mode] || 'Request failed';
       const byId = new Map();
+      const overview = document.getElementById('overview');
+      overview.hidden = data.mode !== 'public_results' || !data.overview;
+      document.getElementById('overview-text').textContent = overview.hidden ? '' : data.overview;
       list.replaceChildren();
       for (const source of data.sources || []) {
-        const details = buildSource(source);
+        const details = data.mode === 'public_results' ? buildWebCard(source) : buildSource(source);
         byId.set(source.id, details);
         list.append(details);
       }
@@ -191,7 +230,7 @@
           ? 'Expand a source to read the passage and its policy section.'
           : fallback[data.fallback_reason] || 'A cited answer is unavailable. The local passages are available below.';
       } else if (data.mode === 'public_results' && byId.size) {
-        answer.textContent = 'Expand a result to read its excerpt or open the public source.';
+        answer.textContent = byId.size + ' web sources · searched ' + new Date().toLocaleString();
       } else {
         answer.textContent = fallback[data.fallback_reason] || data.response || 'The request could not be completed.';
       }
@@ -222,7 +261,7 @@
           : 'Could not reach the gateway. Check that the local server is running.' });
       } finally {
         clearTimeout(timeout);
-        status.textContent = 'Search finished.';
+        status.textContent = '';
         send.disabled = false;
       }
     });

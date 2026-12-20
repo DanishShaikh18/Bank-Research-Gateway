@@ -55,8 +55,9 @@ def wire(monkeypatch):
         if state["status"] != 200:
             return httpx.Response(state["status"])
         if request.url.host == "api.tavily.com":
-            return httpx.Response(200, json={"results": [{
+            return httpx.Response(200, json={"answer": "A short public overview.", "results": [{
                 "title": "Public source", "url": "https://example.org", "content": "Public excerpt",
+                "published_date": "2026-03-18",
             }]})
         payload = json.dumps({"selection": state["selection"]})
         body = {"candidates": [
@@ -103,12 +104,16 @@ def test_final_provider_payloads(case, fixture_app, wire):
 
     public = fixture_app.post("/chat", json={"message": case["text"], "mode": "public"}).json()
     assert public["mode"] == "public_results"
+    assert public["overview"] == "A short public overview."
+    assert public["sources"][0]["published_date"] == "2026-03-18"
     assert len(requests) == 2
     tavily = requests[1]
     assert tavily.url.host == "api.tavily.com"
     assert tavily.headers["Authorization"] == "Bearer test-tavily"
     public_body = json.loads(tavily.content)
-    assert set(public_body) == {"query"}
+    assert {k: v for k, v in public_body.items() if k != "query"} == {
+        "include_answer": "basic", "include_published_date": True,
+    }
     assert INJECTION not in public_body["query"]
     for entity in case["entities"]:
         assert entity["value"] not in public_body["query"]
@@ -244,11 +249,13 @@ def test_reviewed_heldout_examples(monkeypatch, wire, tmp_path):
         ("rag_040", ["S1.3", "S2.1"], ["Each employee may hold at most 2 concurrent sessions.",
                                       "Lock a shared workstation immediately when leaving it unattended"]),
         ("rag_036", [], []),  # The relevant PII section is missing from retrieved evidence.
-        ("rag_044", [], []),  # The local gate abstains before invoking Gemini.
+        ("rag_043", [], []),  # The local gate abstains before invoking Gemini.
+        ("rag_044", [], []),  # The stricter cutoff now rejects the related device policies.
         ("rag_045", [], []),  # The corpus describes what times out, with no duration.
     ]:
+        before = len(requests)
         state["selection"] = selection
         result = client.post("/chat", json={"message": cases[case_id]}).json()
+        assert len(requests) - before == (0 if case_id in {"rag_043", "rag_044"} else 1), case_id
         assert result["mode"] == ("cited_answer" if statements else "insufficient_evidence"), result
         assert all(statement in result["response"] for statement in statements), result
-    assert len(requests) == 5

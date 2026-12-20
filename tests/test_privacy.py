@@ -1,11 +1,4 @@
-import pytest
-from app.privacy import (
-    detect_sensitive_spans,
-    pii_density,
-    new_session_key,
-    encrypt_span,
-    decrypt_span
-)
+from app.privacy import detect_sensitive_spans, pii_density
 
 def test_detect_sensitive_spans():
     text = "Rahul Sharma works at example@bank.com. ID EMP-12345, Account 123456789."
@@ -30,11 +23,3 @@ def test_pii_density():
     # length 17, account is 9. density = 9/17 = 0.529
     density = pii_density(text, spans)
     assert density > 0.5
-
-def test_fernet_roundtrip():
-    key = new_session_key()
-    original = "Rahul Sharma"
-    encrypted = encrypt_span(original, key)
-    assert encrypted != original
-    decrypted = decrypt_span(encrypted, key)
-    assert decrypted == original

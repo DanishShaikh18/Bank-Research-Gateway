@@ -13,7 +13,7 @@ from app.telemetry import current_audit, record, stage
 
 CHUNK_TOKENS = 256
 CHUNK_OVERLAP = 32
-DENSE_MIN_SIMILARITY = 0.6447
+DENSE_MIN_SIMILARITY = 0.68
 
 
 @dataclass
@@ -34,13 +34,6 @@ def active_index(root):
             raise RuntimeError("Invalid active policy index. Rebuild it with python -m scripts.ingest.")
         return root / generation
     return root
-
-
-def inspect_document_for_ingestion(content: str) -> bool:
-    from app.privacy import detect_sensitive_spans
-
-    unsafe_types = {"PERSON", "ACCOUNT_NO", "APPLICATION_ID", "PHONE"}
-    return not any(span.type in unsafe_types for span in detect_sensitive_spans(content))
 
 
 def structure_aware_chunk(markdown_text, document_name, max_tokens=CHUNK_TOKENS, *,
@@ -197,6 +190,16 @@ class ChromaRetriever:
         confidence = dense[0][1] if dense else 0.0
         if strategy == "dense":
             return [chunk for chunk, _ in dense], confidence
+        if strategy == "policy":
+            # Codes live in the introduction. Prefer the issuing document
+            # over other policies that merely cross-reference the code.
+            ranked = [chunk for chunk, _ in dense]
+            codes = re.findall(r"\b[A-Z]+(?:-[A-Z]+)*-\d{3}\b", query.upper())
+            if len(codes) == 1:
+                matches = self.collection.get(where_document={"$contains": "policy " + codes[0] + "."})
+                owners = {m["document_name"] for m in matches["metadatas"]}
+                ranked.sort(key=lambda chunk: chunk.document_name not in owners or " > " not in chunk.content)
+            return ranked, confidence
         if strategy != "hybrid":
             raise ValueError(f"Unknown retrieval strategy: {strategy}")
         # Fuse the independently selected candidate lists. Use dense score only for the query-level gate.
@@ -208,13 +211,8 @@ class ChromaRetriever:
                 scores[chunk.id] += 1 / (60 + position)
         return [chunks[key] for key in sorted(scores, key=lambda key: (-scores[key], key))], confidence
 
-    def search_hybrid(self, query, top_k=5):
-        """Public retrieval entry point retained for existing callers."""
-        ranked, _ = self.rank(query, "hybrid", max(6, top_k))
-        return ranked[:top_k]
-
     def search(self, query, top_k=3):
         if not query.strip():
             return []
-        ranked, similarity = self.rank(query, "dense", max(6, top_k))
+        ranked, similarity = self.rank(query, "policy", max(6, top_k))
         return ranked[:top_k] if similarity >= DENSE_MIN_SIMILARITY else []

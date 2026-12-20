@@ -17,6 +17,7 @@ class Source(BaseModel):
     section: str
     excerpt: str
     url: str | None = None
+    published_date: str | None = None
 
 
 class ResearchResult(BaseModel):
@@ -24,6 +25,7 @@ class ResearchResult(BaseModel):
     response: str
     sources: list[Source] = Field(default_factory=list)
     fallback_reason: str | None = None
+    overview: str | None = None
 
 
 # Bound the fully serialized request without adding a separate token-count API call.
@@ -189,19 +191,24 @@ def public_research(query, *, key):
         with stage("public_search"):
             provider_attempt("tavily")
             result = provider_client().post("https://api.tavily.com/search", headers={"Authorization": f"Bearer {key}"},
-                                            json={"query": approved})
+                                            json={"query": approved, "include_answer": "basic",
+                                                  "include_published_date": True})
             result.raise_for_status()
+        payload = result.json()
         sources = [
             Source(id=f"W{i}", document=item["title"], section="Public search result", excerpt=item["content"],
-                   url=item["url"])
-            for i, item in enumerate(result.json()["results"][:5], 1)
+                   url=item["url"], published_date=item.get("published_date"))
+            for i, item in enumerate(payload["results"][:5], 1)
         ]
+        overview = payload.get("answer")
     except httpx.HTTPError as exc:
         return ResearchResult(mode="unavailable", response="Public research is unavailable.",
                               fallback_reason=provider_failure(exc))
     except (ValueError, KeyError, TypeError):
         return ResearchResult(mode="unavailable", response="Public research is unavailable.",
                               fallback_reason="invalid_search_response")
-    return ResearchResult(mode="public_results", sources=sources, response="\n\n".join(
+    return ResearchResult(mode="public_results", sources=sources,
+                          overview=overview.strip() or None if sources and isinstance(overview, str) else None,
+                          response="\n\n".join(
         f"{source.document}\n{source.url}\n{source.excerpt}" for source in sources
     ) or "No public results found.")
