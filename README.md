@@ -1,6 +1,6 @@
 # Bank Research Gateway
 
-A local research assistant for a fictional bank policy corpus. Enter a question
+A local research assistant for a sample bank policy corpus. Enter a question
 to retrieve matching policy passages with document and section citations.
 The web app uses FastAPI and ChromaDB. Gemini and Tavily are optional.
 
@@ -21,8 +21,8 @@ The HTTP gateway redacts detected identifiers from the question and
 evidence immediately before sending either to a provider. Detection combines
 structured patterns, spaCy name recognition, and a contact-phrase rule.
 Overlapping spans are redacted together. No restoration step is needed for
-policy questions. Redaction is best-effort and measured on synthetic fixtures.
-Use fictional or public material for this demo.
+policy questions. Redaction is best-effort and measured on labeled test cases.
+Use sample or public material for this demo.
 
 Ingestion also scans Markdown before indexing.
 
@@ -58,7 +58,7 @@ python -m venv .venv
 3. Click **Request vs. session timeout** to see the distinction between an application operation and a workstation session. Click **Password rotation** to see an insufficient-evidence response.
 4. Choose **Policy answer with Gemini** for cited sentences when a key and free quota are available. Open a sentence's citation to see its source. With no key, on a quota error, or on a timeout, the same card keeps the local passages available. The offline provider-failure tests replay all three cases.
 
-The 16 fictional Markdown policies under `fixtures/policies/` produce 84 passages with the default encoder. Try comparing inactivity limits for an employee workstation, a contractor virtual desktop and an administrator console. The publication review in `research_data.md` spans two chunks. This single-turn demo is intended for one trusted local user.
+The 16 sample Markdown policies under `fixtures/policies/` produce 84 passages with the default encoder. Try comparing inactivity limits for an employee workstation, a contractor virtual desktop and an administrator console. The publication review in `research_data.md` spans two chunks. This single-turn demo is intended for one trusted local user.
 
 The setup uses the English spaCy pipeline for ingestion and the CPU version of BGE small English v1.5 at revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` for embedding. The download step stores the encoder under `.local/models/`. Rerun the ingestion command to rebuild the index. It writes a separate generation under `.local/policy-index/` and switches the active pointer after validation. An interrupted build leaves the previous generation available. The local lookup route follows the active pointer. Old generations remain on disk.
 
@@ -93,7 +93,7 @@ The [request benchmark](evals/PHASE5.md) documents latency, token accounting, an
 
 ## Expanded corpus check
 
-The [72 questions](evals/rag_cases.jsonl) cover 16 fictional policies and 84 passages. Each split has 27 answerable and 9 unsupported questions. Complete evidence requires every labeled sentence in an allowed source among the top three passages. Matching one heading is enough for a section hit. Exact labels may miss other valid evidence.
+The [72 questions](evals/rag_cases.jsonl) cover 16 sample policies and 84 passages. Each split has 27 answerable and 9 unsupported questions. Complete evidence requires every labeled sentence in an allowed source among the top three passages. Matching one heading is enough for a section hit. Exact labels may miss other valid evidence.
 
 | Held-out retrieval | Dense, 0.6447 | Policy code priority, 0.68 |
 |---|---:|---:|
@@ -127,14 +127,14 @@ The cutoff reduced unsupported returns from six to three on held-out dense retri
 
 A cold local lookup took 14.29 s with model initialization. Measurements used an AMD Ryzen 5 7535HS on Windows 11, CPU embeddings, and sequential in-process HTTP requests. Local lookup used 13–26 embedding input tokens and zero generation tokens per query. The mocked Gemini numbers measure the app path with a simulated upstream. Live Gemini latency and token counts were outside that benchmark. [Request benchmark](evals/PHASE5.md) · [Raw traces](evals/phase5-benchmark.json)
 
-The outbound tests saw zero raw identifiers in 26 labeled question-payload checks across both modes. These were synthetic examples. [Payload verification](evals/PHASE4.md)
+The outbound tests saw zero raw identifiers in 26 labeled question-payload checks across both modes. These checks cover a limited set of constructed examples. [Payload verification](evals/PHASE4.md)
 
-In one live Flash-Lite smoke test, the workstation inactivity question returned the **15-minute lock rule** and correctly cited **Authentication Policy → Session Life Cycle & Inactivity Limits**. Gemini took **2.28 s** and the full in-process request took **3.93 s** with the local index preloaded. Gemini reported **263 input + 20 output = 283 total tokens**. This is one request on the fictional corpus. [Saved live result](evals/gemini-policy-smoke-flash-lite.json)
+In one live Flash-Lite smoke test, the workstation inactivity question returned the **15-minute lock rule** and cited **Authentication Policy → Session Life Cycle & Inactivity Limits**. Gemini took **2.28 s** and the full in-process request took **3.93 s** with the local index preloaded. Gemini reported **263 input + 20 output = 283 total tokens**. This is one request against the sample corpus. [Saved live result](evals/gemini-policy-smoke-flash-lite.json)
 
 ## Known limitations
 
 - No authentication or access control — one trusted user per session.
 - No per-document access rules; anything indexed is retrievable by anyone.
-- The synthetic payload suite covers a limited set of identifier formats and names.
+- The payload tests cover a limited set of identifier formats and names.
 - A passage can be topically relevant without answering the question. Gemini's sentence choices can omit context, even when the citations are valid.
 - Runs locally. No cloud deployment step.
